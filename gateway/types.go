@@ -269,6 +269,19 @@ type CreateSpeechRequest struct {
 	Voice          string  `json:"voice"`
 }
 
+// CreateTranscriptionRequest is the decoded multipart form of POST
+// /v1/audio/transcriptions. Fields lists every form field name; the audio
+// part's filename and size are recorded in FileName/FileSize, not its bytes.
+type CreateTranscriptionRequest struct {
+	Model          string   `json:"model"`
+	Language       *string  `json:"language,omitempty"`
+	Prompt         *string  `json:"prompt,omitempty"`
+	ResponseFormat *string  `json:"response_format,omitempty"`
+	Fields         []string `json:"fields,omitempty"`
+	FileName       *string  `json:"file_name,omitempty"`
+	FileSize       *int64   `json:"file_size,omitempty"`
+}
+
 // VideoJobStatus is the lifecycle status of a mocked video job.
 type VideoJobStatus string
 

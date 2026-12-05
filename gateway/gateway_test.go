@@ -973,3 +973,92 @@ func TestVideoPollStall(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, VideoInProgress, decodeVideoJob(t, resp).Status)
 }
+
+func TestTranscriptionsEndpoint(t *testing.T) {
+	tests := []struct {
+		format      string
+		wantType    string
+		wantContain string
+	}{
+		{"", "application/json", `{"text":"Hello from tokenless."}`},
+		{"json", "application/json", `{"text":"Hello from tokenless."}`},
+		{"verbose_json", "application/json", `"segments":[{`},
+		{"text", "text/plain", "Hello from tokenless.\n"},
+		{"srt", "text/plain", "1\n00:00:00,000 --> 00:00:01,000\nHello from tokenless.\n"},
+		{"vtt", "text/plain", "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello from tokenless.\n"},
+	}
+	for _, tt := range tests {
+		t.Run("format="+tt.format, func(t *testing.T) {
+			var b bytes.Buffer
+			mw := multipart.NewWriter(&b)
+			require.NoError(t, mw.WriteField("model", "local/whisper-tiny"))
+			require.NoError(t, mw.WriteField("language", "en"))
+			if tt.format != "" {
+				require.NoError(t, mw.WriteField("response_format", tt.format))
+			}
+			fw, err := mw.CreateFormFile("file", "note.wav")
+			require.NoError(t, err)
+			_, err = fw.Write([]byte("FAKE-AUDIO"))
+			require.NoError(t, err)
+			require.NoError(t, mw.Close())
+
+			srv := New(Default())
+			ts := httptest.NewServer(srv)
+			defer ts.Close()
+
+			resp, err := http.Post(ts.URL+"/v1/audio/transcriptions?provider=local", mw.FormDataContentType(), &b)
+			require.NoError(t, err)
+			body, err := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+			require.Equal(t, tt.wantType, resp.Header.Get("Content-Type"))
+			require.Contains(t, string(body), tt.wantContain)
+
+			reqs := srv.Requests()
+			require.Len(t, reqs, 1)
+			require.Equal(t, "/v1/audio/transcriptions", reqs[0].Endpoint)
+			require.Equal(t, "local", reqs[0].Provider)
+			require.Equal(t, "local/whisper-tiny", reqs[0].Model)
+			tb := reqs[0].TranscriptionBody
+			require.Equal(t, "en", *tb.Language)
+			require.Equal(t, "note.wav", *tb.FileName)
+			require.Equal(t, int64(len("FAKE-AUDIO")), *tb.FileSize)
+			require.Contains(t, tb.Fields, "file")
+			require.Contains(t, tb.Fields, "model")
+		})
+	}
+
+	t.Run("missing file", func(t *testing.T) {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		require.NoError(t, mw.WriteField("model", "local/whisper-tiny"))
+		require.NoError(t, mw.Close())
+		srv := New(Default())
+		ts := httptest.NewServer(srv)
+		defer ts.Close()
+		resp, err := http.Post(ts.URL+"/v1/audio/transcriptions", mw.FormDataContentType(), &b)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+		require.Empty(t, srv.Requests())
+	})
+
+	t.Run("unknown format", func(t *testing.T) {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		require.NoError(t, mw.WriteField("model", "local/whisper-tiny"))
+		require.NoError(t, mw.WriteField("response_format", "diarized_json"))
+		fw, err := mw.CreateFormFile("file", "a.mp3")
+		require.NoError(t, err)
+		_, _ = fw.Write([]byte("x"))
+		require.NoError(t, mw.Close())
+		srv := New(Default())
+		ts := httptest.NewServer(srv)
+		defer ts.Close()
+		resp, err := http.Post(ts.URL+"/v1/audio/transcriptions", mw.FormDataContentType(), &b)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	})
+}

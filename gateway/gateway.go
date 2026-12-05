@@ -2,7 +2,7 @@
 // API surface agent apps consume: GET /v1/models, POST /v1/chat/completions
 // (sync JSON and SSE streaming), POST /v1/messages (Anthropic-native),
 // POST /v1/images/generations and /v1/images/edits, POST /v1/decisions, POST /v1/audio/music,
-// POST /v1/audio/sfx, POST /v1/audio/speech, the Videos API job lifecycle (POST /v1/videos,
+// POST /v1/audio/sfx, POST /v1/audio/speech, POST /v1/audio/transcriptions, the Videos API job lifecycle (POST /v1/videos,
 // GET /v1/videos/{id}, GET /v1/videos/{id}/content), and GET /v1/health.
 //
 // Scenario resolution is stateless: every request carries the full message
@@ -89,6 +89,8 @@ type Recorded struct {
 	SFXBody *CreateSFXRequest
 	// SpeechBody is the full decoded request for /v1/audio/speech.
 	SpeechBody *CreateSpeechRequest
+	// TranscriptionBody is the full decoded multipart form for POST /v1/audio/transcriptions.
+	TranscriptionBody *CreateTranscriptionRequest
 	// VideoBody is the full decoded multipart form for POST /v1/videos.
 	VideoBody *CreateVideoRequest
 	// DecisionsBody is the full decoded request for POST /v1/decisions.
@@ -203,6 +205,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleSFX(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/audio/speech":
 		s.handleSpeech(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/v1/audio/transcriptions":
+		s.handleTranscriptions(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/videos":
 		s.handleVideos(w, r)
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/videos/"):
@@ -727,6 +731,89 @@ func (s *Server) handleSpeech(w http.ResponseWriter, r *http.Request) {
 	writeAudioClip(w, req.Model, req.ResponseFormat, nil, speechFormats)
 }
 
+// transcriptText is the canned transcript every /v1/audio/transcriptions
+// request receives; the canned clip it describes is one second long.
+const transcriptText = "Hello from tokenless."
+
+// transcriptionFormats are the response_format values createTranscription
+// accepts; json is the spec default.
+var transcriptionFormats = []string{"json", "text", "srt", "verbose_json", "vtt"}
+
+// handleTranscriptions answers POST /v1/audio/transcriptions (multipart/form-data)
+// with a canned one-second transcript in the requested response_format so
+// speech-to-text tools run their upload-and-parse path end to end. model and
+// the optional string fields are recorded, the file part only by name and
+// size; a broken form or missing file answers 400 like the gateway.
+func (s *Server) handleTranscriptions(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		http.Error(w, `{"error":"invalid multipart form"}`, http.StatusBadRequest)
+		return
+	}
+	req := CreateTranscriptionRequest{Model: videoForm(r, "model")}
+	for k := range r.MultipartForm.Value {
+		req.Fields = append(req.Fields, k)
+	}
+	for k := range r.MultipartForm.File {
+		req.Fields = append(req.Fields, k)
+	}
+	for key, dst := range map[string]**string{"language": &req.Language, "prompt": &req.Prompt, "response_format": &req.ResponseFormat} {
+		if v := videoForm(r, key); v != "" {
+			*dst = &v
+		}
+	}
+	files := r.MultipartForm.File["file"]
+	if len(files) == 0 {
+		http.Error(w, `{"error":"The 'file' field is required to transcribe audio."}`, http.StatusBadRequest)
+		return
+	}
+	name, size := files[0].Filename, files[0].Size
+	req.FileName = &name
+	req.FileSize = &size
+
+	s.mu.Lock()
+	s.reqs = append(s.reqs, Recorded{
+		Endpoint:          r.URL.Path,
+		Provider:          r.URL.Query().Get("provider"),
+		Model:             req.Model,
+		TranscriptionBody: &req,
+	})
+	s.mu.Unlock()
+
+	f := "json"
+	if req.ResponseFormat != nil {
+		f = *req.ResponseFormat
+	}
+	switch f {
+	case "json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"text": transcriptText})
+	case "verbose_json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"language": "en",
+			"duration": 1,
+			"text":     transcriptText,
+			"segments": []map[string]any{{
+				"id": 0, "seek": 0, "start": 0, "end": 1, "text": transcriptText,
+				"tokens": []int{}, "temperature": 0, "avg_logprob": 0,
+				"compression_ratio": 1, "no_speech_prob": 0,
+			}},
+		})
+	case "text":
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, transcriptText+"\n")
+	case "srt":
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, "1\n00:00:00,000 --> 00:00:01,000\n"+transcriptText+"\n")
+	case "vtt":
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n"+transcriptText+"\n")
+	default:
+		msg := fmt.Sprintf("%s does not support response_format %q, supported formats: %s", req.Model, f, strings.Join(transcriptionFormats, ", "))
+		http.Error(w, fmt.Sprintf(`{"error":%q}`, msg), http.StatusBadRequest)
+	}
+}
+
 // wavClip renders silence as a canonical 44-byte-header 16-bit mono 44.1 kHz
 // PCM WAV covering durationSeconds; nil or non-positive means 1s. The data
 // section is left zeroed (silence).
@@ -992,8 +1079,8 @@ func buildMP4() []byte {
 		mp4U16(0x0100, 0, 0),                 // volume, reserved
 		mp4U32(0, 0),                         // reserved
 		mp4U32(0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000), // unity matrix
-		mp4U32(0, 0, 0, 0, 0, 0), // pre_defined
-		mp4U32(2),                // next_track_ID
+		mp4U32(0, 0, 0, 0, 0, 0),                                     // pre_defined
+		mp4U32(2),                                                    // next_track_ID
 	)
 
 	tkhd := mp4Box("tkhd", []byte{0, 0, 0, 3}, // version 0, flags 3 (enabled | in movie)
