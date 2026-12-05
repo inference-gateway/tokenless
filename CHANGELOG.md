@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.1](https://github.com/inference-gateway/tokenless/compare/v0.15.0...v0.15.1) (2026-12-05)
+
+### 👷 CI
+
+* align Dependabot schedule and grouping ([#105](https://github.com/inference-gateway/tokenless/issues/105)) ([ca4c14e](https://github.com/inference-gateway/tokenless/commit/ca4c14e378c964ebcc7c8e037b7ef70da9f597ec))
+* set up orchestrators from repos.yaml ([#104](https://github.com/inference-gateway/tokenless/issues/104)) ([8159af0](https://github.com/inference-gateway/tokenless/commit/8159af06899e9f5dfc5a105765570f4d8971554f))
+* set up orchestrators from repos.yaml ([#109](https://github.com/inference-gateway/tokenless/issues/109)) ([7d26784](https://github.com/inference-gateway/tokenless/commit/7d267847778ce15e2246a5fdcbc391a701f9f869))
+
+### 📚 Documentation
+
+* sync AGENTS.md with the current gateway surface ([#110](https://github.com/inference-gateway/tokenless/issues/110)) ([b476632](https://github.com/inference-gateway/tokenless/commit/b4766324837c0ef96e8714b2d894ea88cb09f38f))
+
+### 🔧 Miscellaneous
+
+* **deps:** bump flox dependencies to latest ([#103](https://github.com/inference-gateway/tokenless/issues/103)) ([552bb4f](https://github.com/inference-gateway/tokenless/commit/552bb4fa3f0ae66043698a045dbe5df90add093f))
+* **deps:** bump github.com/inference-gateway/sdk in /examples ([#108](https://github.com/inference-gateway/tokenless/issues/108)) ([84fd36b](https://github.com/inference-gateway/tokenless/commit/84fd36b54ec5db7aa7ac973f2c4f6a468815feee))
+* **deps:** bump github.com/inference-gateway/sdk in /examples ([#112](https://github.com/inference-gateway/tokenless/issues/112)) ([533aa6e](https://github.com/inference-gateway/tokenless/commit/533aa6e1e0931ef3a052e4c4b6b9fc346b7abd75))
+* **deps:** bump github.com/openai/openai-go/v3 in /examples ([#106](https://github.com/inference-gateway/tokenless/issues/106)) ([4206740](https://github.com/inference-gateway/tokenless/commit/4206740267340e0685a674743c6daf89d4624244))
+* **deps:** bump github.com/openai/openai-go/v3 in /examples ([#111](https://github.com/inference-gateway/tokenless/issues/111)) ([c0e0bca](https://github.com/inference-gateway/tokenless/commit/c0e0bca719e144dffeef52fcc157633570a61875))
+* **deps:** bump github.com/openai/openai-go/v3 in /examples ([#114](https://github.com/inference-gateway/tokenless/issues/114)) ([3770c76](https://github.com/inference-gateway/tokenless/commit/3770c76095d17e16a9f31efc455af47a4f915e45))
+* **deps:** bump inference-gateway/infer-action ([#115](https://github.com/inference-gateway/tokenless/issues/115)) ([36ec9cd](https://github.com/inference-gateway/tokenless/commit/36ec9cde6705e3796bd6ce18f7463e5f8b661329))
+* **deps:** bump the github-actions group with 3 updates ([#113](https://github.com/inference-gateway/tokenless/issues/113)) ([509b598](https://github.com/inference-gateway/tokenless/commit/509b5986cf0297c81b0033e61d2c993cd59d4e13))
+* **deps:** bump the github-actions group with 7 updates ([#107](https://github.com/inference-gateway/tokenless/issues/107)) ([6ef300c](https://github.com/inference-gateway/tokenless/commit/6ef300ce14d6505d135b62b1dfc39506b663119d))
+
 ## [0.15.0](https://github.com/inference-gateway/tokenless/compare/v0.14.0...v0.15.0) (2026-11-15)
 
 ### ✨ Features
