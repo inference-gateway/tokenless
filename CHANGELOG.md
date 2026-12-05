@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.16.0](https://github.com/inference-gateway/tokenless/compare/v0.15.1...v0.16.0) (2026-12-05)
+
+### ✨ Features
+
+* **gateway:** serve POST /v1/audio/transcriptions with a canned transcript ([#116](https://github.com/inference-gateway/tokenless/issues/116)) ([1069bb2](https://github.com/inference-gateway/tokenless/commit/1069bb2529864ed7589eeb3e442db5871aeed60f))
+
 ## [0.15.1](https://github.com/inference-gateway/tokenless/compare/v0.15.0...v0.15.1) (2026-12-05)
 
 ### 👷 CI
